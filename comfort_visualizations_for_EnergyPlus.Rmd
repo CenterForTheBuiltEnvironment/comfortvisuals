@@ -452,6 +452,12 @@ plot_pmv_bands <- function(data, config) {
   comfort_cols <- c(Cool = "#82C6ED", Comfortable = "#c9e0b0", Warm = "#EB6B58")
   comfort_levels <- c("Cool", "Comfortable", "Warm")
   comfort_tbl <- summarize_pmv_bands(data, config)
+  label_tbl <- comfort_tbl |>
+    mutate(label = if_else(
+      share >= 0.15,
+      scales::label_percent(accuracy = 1)(share),
+      ""
+    ))
   p <- ggplot(comfort_tbl, aes(x = share, y = fct_rev(zone_label), fill = comfort_category)) +
     geom_col(
       width = 0.85,
@@ -461,10 +467,23 @@ plot_pmv_bands <- function(data, config) {
     ) +
     scale_x_continuous(labels = scales::label_percent(), limits = c(0, 1)) +
     scale_fill_manual(values = comfort_cols, breaks = comfort_levels, drop = FALSE, name = NULL) +
+    ggplot2::geom_text(
+      data = label_tbl,
+      ggplot2::aes(
+        x = share,
+        y = fct_rev(zone_label),
+        group = comfort_category,
+        label = label
+      ),
+      inherit.aes = FALSE,
+      position = ggplot2::position_stack(vjust = 0.5, reverse = TRUE),
+      size = 3,
+      lineheight = 0.9
+    ) +
     labs(title = "Comfort breakdown by zone and overall",
          subtitle = "Share of occupied hours in each comfort category; Overall aggregates all zones",
          x = "% of occupied hours", y = NULL) + theme_ep(config) +
-  theme(legend.position = "bottom")
+  theme(legend.position = "bottom", panel.grid = element_blank())
   save_ep_plot(p, "pmv_band_stacked.png", config, width = 10, height = 4.5)
 }
 # Plot operative temperature distribution by zone
@@ -542,6 +561,12 @@ plot_top_bands <- function(data, config) {
       sprintf("%.1f–%.1f°C", config$top_band[1], config$top_band[2]),
       sprintf("Above %.1f°C", config$top_band[2]) ))
   top_tbl <- summarize_top_bands(data, config)
+  label_tbl <- top_tbl |>
+    mutate(label = if_else(
+      share >= 0.10,
+      scales::label_percent(accuracy = 1)(share),
+      ""
+    ))
   p <- ggplot(top_tbl, aes(x = share, y = fct_rev(zone_label), fill = temperature_band)) +
     geom_col(
       width = 0.85,
@@ -551,14 +576,28 @@ plot_top_bands <- function(data, config) {
     ) +
     scale_x_continuous(labels = scales::label_percent(), limits = c(0, 1)) +
     scale_fill_manual(values = top_cols, breaks = names(top_cols), name = NULL) +
-    labs(
+    # Percentage labels
+    ggplot2::geom_text(
+      data = label_tbl,
+      ggplot2::aes(
+        x = share,
+        y = fct_rev(zone_label),
+        group = temperature_band,
+        label = label
+      ),
+      inherit.aes = FALSE,
+      position = ggplot2::position_stack(vjust = 0.5, reverse = TRUE),
+      size = 3,
+      lineheight = 0.9
+    ) +
+    ggplot2::labs(
       title = "Operative-temperature breakdown by zone and overall",
       subtitle = "Share of occupied hours in each operative-temperature band",
       x = "% of occupied hours",
       y = NULL
     ) +
     theme_ep(config) +
-    theme(legend.position = "bottom")
+    theme(legend.position = "bottom", panel.grid = element_blank())
   save_ep_plot(p, "top_band_stacked.png", config, width = 10, height = 4.5)
 }
 # Plot monthly operative temperature distribution by zone
@@ -1002,13 +1041,13 @@ plot_annual_rh_heatmap <- function(
   # ----------------------------------------------------------
   # 4. Define RH categories and calculate percentages
   # ----------------------------------------------------------
-  rh_levels <- c("Low(<30%)", "Moderate(30%-70%)", "High(>70%)")
+  rh_levels <- c("Low (<30%)", "Moderate (30%-70%)", "High (>70%)")
   heat <- heat |>
     dplyr::mutate(
       rh_band = dplyr::case_when(
-        rh < 30 ~ "Low(<30%)",
-        rh <= 70 ~ "Moderate(30%-70%)",
-        TRUE ~ "High(>70%)"
+        rh < 30 ~ "Low (<30%)",
+        rh <= 70 ~ "Moderate (30%-70%)",
+        TRUE ~ "High (>70%)"
       ),
       rh_band = factor(rh_band, levels = rh_levels)
     )
@@ -1025,9 +1064,9 @@ plot_annual_rh_heatmap <- function(
   # 5. Define category colors
   # ----------------------------------------------------------
   band_cols <- c(
-    "Low(<30%)" = "#e6f08d",
-    "Moderate(30%-70%)" = "#dd98e4",
-    "High(>70%)" = "#a836ac"
+    "Low (<30%)" = "#e6f08d",
+    "Moderate (30%-70%)" = "#dd98e4",
+    "High (>70%)" = "#a836ac"
   )
   # ----------------------------------------------------------
   # 6. Percentage bar position
@@ -1118,7 +1157,7 @@ plot_annual_rh_heatmap <- function(
     scale_y_hours(config) +
     ggplot2::labs(
       title = paste(
-        "Annual Relative Humidity Heatmap —",
+        "Annual relative humidity heatmap —",
         config$zones[[zone]],
         "zone"
       ),
@@ -1211,7 +1250,7 @@ plot_event <- function(data, config, zone = config$selected_zone, start, days = 
     x_scale + 
     labs(y = "Temperature (°C)", x = NULL,
          title = title %||% sprintf("%s zone, week of %s", zone_label, format(t0, "%d %b %Y")),
-         subtitle = "Grey vertical shading = occupied hours; light horizontal band = illustrative operative-temperature range") +
+         subtitle = "Grey vertical shading = occupied hours; Green horizontal band = selected comfort range") +
     theme_ep(config) +
     theme(legend.position = "top", legend.justification = "left",
           axis.text.x = element_blank(),
